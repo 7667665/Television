@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📺 Transmisión de Imagen TV — EPN ESFOT</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#03040a; --bg2:#070c14; --panel:#0a1020;
+  --border:#1a2540; --border2:#0d1828;
+  --cyan:#00e5ff; --green:#00ff88; --yellow:#ffd600;
+  --mag:#ff2d9e; --red:#ff3a4a; --orange:#ff8c00;
+  --white:#ddeeff; --dim:#445577;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--white);font-family:'Share Tech Mono',monospace}
+
+/* ═══════ SHARED ═══════ */
+.hidden{display:none!important}
+
+/* ═══════ SLIDES VIEW ═══════ */
+#slides-view{
+  position:fixed;inset:0;
+  display:flex;flex-direction:column;
+}
+
+/* Top bar */
+.slides-topbar{
+  height:44px;
+  background:linear-gradient(180deg,#060a14,#03040a);
+  border-bottom:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;flex-shrink:0;
+}
+.slides-topbar h1{
+  font-family:'VT323',monospace;
+  font-size:1.25rem;letter-spacing:2px;
+  color:var(--cyan);
+  text-shadow:0 0 15px rgba(0,229,255,0.45);
+}
+.step-counter{
+  font-family:'VT323',monospace;
+  font-size:1.1rem; color:var(--dim); letter-spacing:1px;
+}
+.step-counter span{color:var(--cyan);}
+
+/* Slide container */
+.slide-stage{
+  flex:1;display:flex;overflow:hidden;position:relative;
+}
+
+/* Individual slide */
+.slide{
+  position:absolute;inset:0;
+  display:flex;
+  transform:translateX(100%);
+  transition:transform 0.45s cubic-bezier(0.4,0,0.2,1);
+  pointer-events:none;
+}
+.slide.active{
+  transform:translateX(0);
+  pointer-events:all;
+}
+.slide.exit-left{
+  transform:translateX(-100%);
+  pointer-events:none;
+}
+
+/* Canvas pane (left) */
+.slide-canvas-wrap{
+  width:56%;flex-shrink:0;
+  background:var(--bg2);
+  border-right:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  padding:12px;
+}
+.slide-canvas-wrap canvas{
+  max-width:100%;max-height:100%;
+  display:block;
+}
+
+/* Text pane (right) */
+.slide-text{
+  flex:1;padding:28px 26px 18px;
+  display:flex;flex-direction:column;
+  overflow-y:auto;
+  background:var(--panel);
+}
+.slide-step-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(0,229,255,0.08);
+  border:1px solid rgba(0,229,255,0.2);
+  border-radius:20px;padding:3px 12px;
+  font-size:0.65rem;letter-spacing:2px;
+  color:var(--dim);margin-bottom:14px;
+  width:fit-content;
+}
+.slide-step-badge .dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--cyan);box-shadow:0 0 6px var(--cyan);
+}
+.slide-title{
+  font-family:'VT323',monospace;
+  font-size:clamp(1.5rem,2.5vw,2.1rem);
+  line-height:1.15;
+  margin-bottom:18px;
+}
+.slide-points{
+  list-style:none;flex:1;
+  display:flex;flex-direction:column;gap:10px;
+}
+.slide-points li{
+  display:flex;gap:10px;
+  font-size:clamp(0.72rem,1.1vw,0.82rem);
+  line-height:1.6;
+  color:rgba(220,238,255,0.78);
+  padding-left:4px;
+  border-left:2px solid transparent;
+  transition:border-color 0.3s;
+}
+.slide-points li:hover{border-left-color:var(--cyan);}
+.slide-points li .bullet{
+  flex-shrink:0;margin-top:1px;
+  color:var(--cyan);font-size:0.9rem;
+}
+.formula-box{
+  margin-top:16px;
+  background:#050d1a;
+  border:1px solid rgba(0,229,255,0.2);
+  border-radius:8px;padding:12px 16px;
+}
+.formula-box .label{
+  font-size:0.6rem;color:var(--dim);letter-spacing:2px;
+  margin-bottom:6px;
+}
+.formula-box .eq{
+  font-family:'VT323',monospace;
+  font-size:1.2rem;color:var(--cyan);
+  line-height:1.5;
+}
+.fun-fact{
+  margin-top:12px;
+  background:rgba(255,214,0,0.05);
+  border:1px solid rgba(255,214,0,0.2);
+  border-radius:6px;padding:10px 14px;
+  font-size:0.7rem;color:rgba(255,214,0,0.8);
+  line-height:1.5;
+}
+.fun-fact::before{content:'💡  ';font-size:0.8rem;}
+
+/* Navigation bar */
+.slide-nav{
+  height:50px;flex-shrink:0;
+  background:#040810;
+  border-top:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;
+}
+.nav-btn{
+  padding:7px 20px;
+  border-radius:5px;cursor:pointer;
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.75rem;letter-spacing:1px;
+  border:none;transition:all 0.2s;
+}
+.nav-btn-prev{
+  background:transparent;
+  border:1px solid var(--border);
+  color:var(--dim);
+}
+.nav-btn-prev:hover:not(:disabled){
+  border-color:var(--cyan);color:var(--cyan);
+}
+.nav-btn-prev:disabled{opacity:0.25;cursor:default;}
+.nav-btn-next{
+  background:linear-gradient(135deg,#003355,#005577);
+  border:1px solid rgba(0,229,255,0.35);
+  color:var(--cyan);
+}
+.nav-btn-next:hover:not(:disabled){
+  background:linear-gradient(135deg,#005577,#007799);
+  box-shadow:0 0 16px rgba(0,229,255,0.25);
+}
+.nav-btn-launch{
+  background:linear-gradient(135deg,#0a3a0a,#0a5a1a);
+  border:1px solid rgba(0,255,136,0.4);
+  color:var(--green);
+  font-size:0.8rem;
+  box-shadow:0 0 12px rgba(0,255,136,0.15);
+}
+.nav-btn-launch:hover{
+  background:linear-gradient(135deg,#0a5a0a,#0a7a2a);
+  box-shadow:0 0 24px rgba(0,255,136,0.3);
+}
+
+.dots{display:flex;align-items:center;gap:7px;}
+.dot-item{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--border);
+  transition:all 0.3s;cursor:pointer;
+}
+.dot-item.on{
+  background:var(--cyan);
+  box-shadow:0 0 8px var(--cyan);
+  width:20px;border-radius:4px;
+}
+
+/* ═══════ SIMULATION VIEW ═══════ */
+#sim-view{
+  position:fixed;inset:0;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+/* SIM TOPBAR */
+.sim-topbar{
+  height:44px;
+  background:linear-gradient(180deg,#060a14,#03040a);
+  border-bottom:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;flex-shrink:0;
+}
+.sim-topbar h1{
+  font-family:'VT323',monospace;
+  font-size:1.2rem;color:var(--cyan);letter-spacing:2px;
+  text-shadow:0 0 12px rgba(0,229,255,0.4);
+}
+.sim-topbar-right{display:flex;align-items:center;gap:12px;}
+.live-pill{
+  display:flex;align-items:center;gap:5px;
+  background:rgba(0,255,136,0.07);
+  border:1px solid rgba(0,255,136,0.22);
+  border-radius:20px;padding:3px 10px;
+  font-size:0.68rem;color:var(--green);
+}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 7px var(--green);animation:blink 1.2s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+.psnr-pill{
+  background:rgba(0,229,255,0.05);
+  border:1px solid rgba(0,229,255,0.18);
+  border-radius:5px;padding:3px 12px;
+  font-size:0.68rem;color:var(--dim);
+}
+.psnr-pill .pv{font-family:'VT323',monospace;font-size:1.15rem;color:var(--cyan);margin-left:4px;}
+.btn-back-slides{
+  background:transparent;border:1px solid var(--border);
+  color:var(--dim);font-family:'Share Tech Mono',monospace;
+  font-size:0.7rem;padding:4px 12px;border-radius:4px;cursor:pointer;
+  transition:all 0.2s;
+}
+.btn-back-slides:hover{border-color:var(--cyan);color:var(--cyan);}
+
+/* SIM BODY */
+.sim-body{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+
+/* Upload overlay */
+#sim-upload-overlay{
+  position:absolute;inset:0;z-index:50;
+  background:#03040a;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:12px;
+}
+#sim-upload-overlay h2{
+  font-family:'VT323',monospace;
+  font-size:1.8rem;color:var(--cyan);letter-spacing:3px;
+  text-shadow:0 0 20px rgba(0,229,255,0.4);
+}
+#sim-upload-overlay p{color:var(--dim);font-size:0.75rem;letter-spacing:1px;}
+.drop-zone-sim{
+  border:2px dashed #1a3050;
+  border-radius:14px;padding:40px 60px;
+  text-align:center;cursor:pointer;
+  transition:all 0.3s;
+  animation:pulse-sim 2s ease-in-out infinite;
+}
+.drop-zone-sim:hover,.drop-zone-sim.over{
+  border-color:var(--cyan);background:rgba(0,229,255,0.04);
+  animation:none;box-shadow:0 0 30px rgba(0,229,255,0.15);
+}
+@keyframes pulse-sim{
+  0%,100%{border-color:#1a3050;}50%{border-color:#0d4060;}
+}
+.drop-icon{font-size:3rem;margin-bottom:10px;display:block;}
+.drop-zone-sim .dn{color:#556;font-size:0.75rem;margin-top:8px;}
+.drop-zone-sim .dn strong{color:var(--cyan);}
+.btn-pick{
+  margin-top:16px;
+  background:linear-gradient(135deg,#003355,#005577);
+  border:1px solid rgba(0,229,255,0.3);color:var(--cyan);
+  padding:8px 24px;border-radius:5px;cursor:pointer;
+  font-family:'Share Tech Mono',monospace;font-size:0.8rem;letter-spacing:1px;
+  transition:all 0.2s;
+}
+.btn-pick:hover{box-shadow:0 0 16px rgba(0,229,255,0.25);transform:translateY(-1px);}
+#sim-file-input{display:none;}
+
+/* Chain bar */
+.chain-bar{
+  display:flex;align-items:stretch;
+  padding:10px 12px 4px;
+  gap:0;overflow-x:auto;flex-shrink:0;
+  border-bottom:1px solid var(--border2);
+}
+.chain-bar::-webkit-scrollbar{height:2px;}
+.chain-bar::-webkit-scrollbar-thumb{background:#1a3050;}
+.cpanel{
+  flex:1;min-width:130px;
+  background:var(--panel);border:1px solid var(--border2);
+  border-radius:7px;overflow:hidden;transition:border-color 0.3s,box-shadow 0.3s;
+}
+.cpanel.lit-cyan  {border-color:var(--cyan);  box-shadow:0 0 10px rgba(0,229,255,0.18);}
+.cpanel.lit-yellow{border-color:var(--yellow);box-shadow:0 0 10px rgba(255,214,0,0.18);}
+.cpanel.lit-mag   {border-color:var(--mag);   box-shadow:0 0 10px rgba(255,45,158,0.18);}
+.cpanel.lit-red   {border-color:var(--red);   box-shadow:0 0 10px rgba(255,58,74,0.18);}
+.cpanel.lit-green {border-color:var(--green); box-shadow:0 0 10px rgba(0,255,136,0.18);}
+.cpanel-hdr{
+  padding:4px 8px;border-bottom:1px solid #0a1020;
+  font-size:0.65rem;font-weight:bold;letter-spacing:0.5px;
+  display:flex;align-items:center;gap:4px;
+}
+.cpanel canvas{display:block;width:100%;height:90px;background:#07101e;}
+.cpanel-foot{
+  padding:2px 8px;font-size:0.58rem;color:var(--dim);
+  border-top:1px solid #09101c;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.chain-arr{
+  flex-shrink:0;width:22px;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+}
+.chain-arr::after{
+  content:'▶';color:rgba(0,229,255,0.35);font-size:0.55rem;
+  animation:arr-pulse 1.6s ease-in-out infinite;
+}
+@keyframes arr-pulse{0%,100%{opacity:0.2}50%{opacity:0.9}}
+
+/* Controls */
+.sim-controls{
+  display:flex;align-items:center;flex-wrap:wrap;
+  gap:10px;padding:6px 14px;
+  background:#040810;border-bottom:1px solid var(--border2);
+  flex-shrink:0;
+}
+.ctrl{display:flex;align-items:center;gap:6px;font-size:0.7rem;}
+.ctrl-lbl{color:#445566;white-space:nowrap;}
+.ctrl-v{color:var(--cyan);font-family:'VT323',monospace;font-size:1rem;min-width:30px;}
+input[type=range]{
+  -webkit-appearance:none;width:85px;height:3px;
+  background:#1a2540;border-radius:2px;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:12px;height:12px;border-radius:50%;
+  background:var(--cyan);box-shadow:0 0 5px var(--cyan);
+}
+.btn{
+  padding:5px 14px;border-radius:4px;cursor:pointer;
+  font-family:'Share Tech Mono',monospace;font-size:0.7rem;
+  letter-spacing:0.5px;border:none;transition:all 0.2s;
+}
+.btn-retx{
+  background:linear-gradient(135deg,#0a2a0a,#0a1a0a);
+  border:1px solid rgba(0,255,136,0.28);color:var(--green);
+}
+.btn-retx:hover:not(:disabled){background:linear-gradient(135deg,#0d3a0d,#0d2a0d);
+  box-shadow:0 0 12px rgba(0,255,136,0.2);}
+.btn-retx:disabled{opacity:0.3;cursor:default;}
+.spacer{flex:1;}
+.freq-tag{
+  background:rgba(255,214,0,0.06);border:1px solid rgba(255,214,0,0.18);
+  border-radius:4px;padding:3px 10px;font-family:'VT323',monospace;
+  font-size:0.9rem;color:var(--yellow);
+}
+
+/* TV section */
+.tv-wrap{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;overflow:hidden;
+  padding:10px 16px 8px;
+}
+.tv-lbl{
+  font-family:'VT323',monospace;font-size:1rem;
+  letter-spacing:3px;color:var(--green);
+  text-shadow:0 0 10px rgba(0,255,136,0.35);
+  margin-bottom:8px;
+}
+.crt-outer{
+  background:radial-gradient(ellipse at 30% 20%,#1c1c1c,#0c0c0c 60%,#080808);
+  border-radius:18px;padding:14px 22px 20px;
+  box-shadow:0 0 0 2px #222,0 0 0 4px #141414,
+    0 8px 40px rgba(0,0,0,0.9),0 0 30px rgba(0,255,136,0.05),
+    inset 0 1px 0 #252525;
+  position:relative;max-width:680px;width:100%;
+}
+.crt-brand{
+  text-align:center;font-size:0.55rem;letter-spacing:3px;
+  color:#2a2a2a;margin-bottom:8px;text-transform:uppercase;
+}
+.crt-bezel{
+  background:#000;border-radius:8px;padding:5px;
+  box-shadow:inset 0 3px 8px rgba(0,0,0,0.95);
+}
+.crt-screen{
+  position:relative;border-radius:5px;overflow:hidden;background:#000;
+}
+#c-tv{display:block;width:100%;height:auto;border-radius:4px;image-rendering:pixelated;}
+.crt-scanlines{
+  position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg,transparent 0,transparent 2px,
+    rgba(0,0,0,0.12) 2px,rgba(0,0,0,0.12) 4px);
+  pointer-events:none;border-radius:4px;z-index:5;
+}
+.crt-vign{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 50%,transparent 50%,rgba(0,0,0,0.5) 100%);
+  pointer-events:none;border-radius:4px;z-index:6;
+}
+.crt-glare{
+  position:absolute;top:5%;left:6%;right:55%;bottom:60%;
+  background:radial-gradient(ellipse,rgba(255,255,255,0.03),transparent 70%);
+  pointer-events:none;z-index:7;border-radius:50%;
+}
+.tv-knobs{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;}
+.knob{
+  width:16px;height:16px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#333,#111);
+  border:2px solid #0a0a0a;
+  box-shadow:0 2px 4px rgba(0,0,0,0.8),inset 0 1px 0 #2a2a2a;
+  position:relative;
+}
+.knob::after{
+  content:'';position:absolute;top:1px;left:50%;transform:translateX(-50%);
+  width:2px;height:6px;background:#0a0a0a;border-radius:1px;
+}
+.tv-status-bar{
+  width:100%;max-width:680px;margin-top:7px;
+}
+.prog-track{height:2px;background:#0d1a2a;border-radius:2px;margin-bottom:5px;overflow:hidden;}
+.prog-fill{
+  height:100%;width:0%;
+  background:linear-gradient(90deg,var(--green),var(--cyan));
+  border-radius:2px;box-shadow:0 0 6px rgba(0,255,136,0.5);
+  transition:width 0.08s linear;
+}
+.tv-status-row{
+  display:flex;justify-content:space-between;font-size:0.65rem;
+}
+.tv-stat-main{color:var(--green);font-family:'VT323',monospace;font-size:0.85rem;}
+.tv-stat-meta{color:var(--dim);}
+
+/* Comparison */
+.comparison{
+  display:none;
+  max-width:680px;width:100%;margin:8px auto 0;
+  gap:12px;
+}
+.comparison.on{display:flex;flex-wrap:wrap;justify-content:center;}
+.comp-card{
+  flex:1;min-width:200px;
+  background:var(--panel);border:1px solid var(--border2);border-radius:8px;overflow:hidden;
+}
+.comp-card-hdr{padding:5px 10px;font-size:0.65rem;border-bottom:1px solid #0a1020;}
+.comp-canvas{display:block;width:100%;image-rendering:pixelated;}
+</style>
+</head>
+<body>
+
+<!-- ═════════════════════════════════════════
+     SLIDES VIEW
+═════════════════════════════════════════ -->
+<div id="slides-view">
+
+  <!-- Top bar -->
+  <div class="slides-topbar">
+    <h1>📺 &nbsp;EPN · TRANSMISIÓN DE IMAGEN ANALÓGICA</h1>
+    <div class="step-counter">PASO <span id="step-num">1</span> DE <span id="step-total">8</span></div>
+  </div>
+
+  <!-- Stage -->
+  <div class="slide-stage" id="slide-stage">
+
+    <!-- ─── SLIDE 0: INTRO ─── -->
+    <div class="slide active" id="slide-0">
+      <div class="slide-canvas-wrap">
+        <canvas id="cv-0" width="600" height="340"></canvas>
+      </div>
+      <div class="slide-text">
+        <div class="slide-step-badge"><div class="dot"></div>INTRODUCCIÓN</div>
+        <div class="slide-title" style="color:var(--cyan)">¿Cómo llega una imagen a tu televisor?</div>
+        <ul class="slide-points">
+          <li><span class="bullet">▸</span><span>La televisión analógica convierte imágenes en <strong style="color:var(--cyan)">señales eléctricas</strong> que viajan por el aire como ondas de radio.</span></li>
+          <li><span class="bullet">▸</span><span>El proceso sigue una <strong style="color:var(--cyan)">cadena de 7 pasos</strong>: Cámara → Señal de Video → Modulación AM → Canal RF → Espectro → Demodulación → Televisor.</span></li>
+          <li><span class="bullet">▸</span><span>Cada etapa transforma la señal de una manera específica para que la imagen pueda <strong style="color:var(--yellow)">viajar, sobrevivir el ruido y reconstruirse</strong> en el receptor.</span></li>
+          <li><span class="bullet">▸</span><span>Esta simulación usa <strong style="color:var(--mag)">Modulación AM</strong> (Amplitud Modulada), la misma técnica de la radio AM, pero aplicada a imágenes.</span></li>
+        </ul>
+        <div class="fun-fact">El estándar NTSC (USA) usa 525 líneas a 30 cuadros/seg. La frecuencia de video llega a 4.2 MHz, con portadora de imagen en el canal asignado.</div>
+      </div>
+    </div>
+
+    <!-- ─── SLIDE 1: CÁMARA ─── -->
+    <div class="slide" id="slide-1">
+      <div class="slide-canvas-wrap">
+        <canvas id="cv-1" width="600" height="340"></canvas>
+      </div>
+      <div class="slide-text">
+        <div class="slide-step-badge"><div class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></div>PASO 1 — CÁMARA</div>
+        <div class="slide-title" style="color:var(--cyan)">📷 La Cámara Captura la Imagen</div>
+        <ul class="slide-points">
+          <li><span class="bullet" style="color:var(--cyan)">▸</span><span>La cámara convierte la luz en señal eléctrica mediante <strong style="color:var(--cyan)">sensores fotoeléctricos</strong> (tubo de vacío en TV antigua, CCD/CMOS en TV digital).</span></li>
+          <li><span class="bullet" style="color:var(--cyan)">▸</span><span>La imagen se <strong style="color:var(--yellow)">divide en píxeles</strong> — puntos de imagen — cada uno con un valor de brillo (luminancia).</span></li>
+          <li><span class="bullet" style="color:var(--cyan)">▸</span><span>En TV en blanco/negro: un solo valor por píxel, de <strong>0</strong> (negro total) a <strong>255</strong> (blanco total) — la <strong style="color:var(--yellow)">luminancia Y</strong>.</span></li>
+          <li><span class="bullet" style="color:var(--cyan)">▸</span><span>Los píxeles se <strong style="color:var(--cyan)">leen fila por fila</strong>, igual que lees un texto, generando un flujo continuo de valores de brillo.</span></li>
+        </ul>
+        <div class="formula-box">
+          <div class="label">CONVERSIÓN A ESCALA DE GRISES (ITU-R BT.601)</div>
+          <div class="eq">Y = 0.299·R + 0.587·G + 0.114·B</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── SLIDE 2: SEÑAL DE VIDEO ─── -->
+    <div class="slide" id="slide-2">
+      <div class="slide-canvas-wrap">
+        <canvas id="cv-2" width="600" height="340"></canvas>
+      </div>
+      <div class="slide-text">
+        <div class="slide-step-badge"><div class="dot" style="background:var(--yellow);box-shadow:0 0 6px var(--yellow)"></div>PASO 2 — BANDA BASE</div>
+        <div class="slide-title" style="color:var(--yellow)">📊 Señal de Video (Banda Base)</div>
+        <ul class="slide-points">
+          <li><span class="bullet" style="color:var(--yellow)">▸</span><span>Los valores de cada píxel se convierten en una <strong style="color:var(--yellow)">señal eléctrica continua m(t)</strong>, que varía entre 0 (negro) y 1 (blanco).</span></li>
+          <li><span class="bullet" style="color:var(--yellow)">▸</span><span>Esta señal se llama <strong style="color:var(--yellow)">Banda Base</strong> porque contiene las frecuencias "bajas" del contenido de imagen — sin portadora.</span></li>
+          <li><span class="bullet" style="color:var(--yellow)">▸</span><span>Las zonas oscuras producen señal baja; las zonas brillantes producen señal alta. Los <strong>bordes y detalles</strong> generan variaciones rápidas.</span></li>
+          <li><span class="bullet" style="color:var(--yellow)">▸</span><span>En TV real, esta señal tiene frecuencias hasta <strong style="color:var(--yellow)">4.2 MHz</strong>. En nuestra simulación, usamos una versión simplificada a baja frecuencia.</span></li>
+        </ul>
+        <div class="formula-box">
+          <div class="label">SEÑAL DE VIDEO NORMALIZADA</div>
+          <div class="eq">m(t) = I(fila, col) ∈ [0, 1]</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── SLIDE 3: MODULACIÓN AM ─── -->
+    <div class="slide" id="slide-3">
+      <div class="slide-canvas-wrap">
+        <canvas id="cv-3" width="600" height="340"></canvas>
+      </div>
+      <div class="slide-text">
+        <div class="slide-step-badge"><div class="dot" style="background:var(--mag);box-shadow:0 0 6px var(--mag)"></div>PASO 3 — MODULADOR</div>
+        <div class="slide-title" style="color:var(--mag)">📻 Modulación de Amplitud (AM)</div>
+        <ul class="slide-points">
+          <li><span class="bullet" style="color:var(--mag)">▸</span><span>La señal de video <strong>no puede viajar sola</strong> por el aire — es demasiado lenta. Necesita una <strong style="color:var(--mag)">portadora de alta frecuencia</strong>.</span></li>
+          <li><span class="bullet" style="color:var(--mag)">▸</span><span>La modulación AM <strong style="color:var(--mag)">varía la amplitud</strong> de la onda portadora según el contenido de video — como si la imagen "jineteara" sobre la onda.</span></li>
+          <li><span class="bullet" style="color:var(--mag)">▸</span><span>El factor <code style="color:var(--cyan)">(1 + m(t))</code> garantiza que la señal siempre sea <strong>positiva</strong>, permitiendo la detección de envolvente.</span></li>
+          <li><span class="bullet" style="color:var(--mag)">▸</span><span>La señal AM <strong style="color:var(--yellow)">ocupa el doble de ancho de banda</strong> que la banda base original: aparecen dos bandas laterales simétricas en el espectro.</span></li>
+        </ul>
+        <div class="formula-box">
+          <div class="label">MODULACIÓN AM — PORTADORA COMPLETA (DSB-LC)</div>
+          <div class="eq">s(t) = [1 + m(t)] · cos(2π·fc·t)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── SLIDE 4: CANAL RF ─── -->
+    <div class="slide" id="slide-4">
+      <div class="slide-canvas-wrap">
+        <canvas id="cv-4" width="600" height="340"></canvas>
+      </div>
+      <div class="slide-text">
+        <div class="slide-step-badge"><div class="dot" style="background:var(--red);box-shadow:0 0 6px var(--red)"></div>PASO 4 — CANAL RF</div>
+        <div class="slide-title" style="color:var(--red)">🌩️ El Canal de Radio Frecuencia</div>
+        <ul class="slide-points">
+          <li><span class="bullet" style="color:var(--red)">▸</span><span>La señal viaja por el aire, cable o fibra hasta la antena receptora. Durante este viaje <strong style="color:var(--red)">se degrada</strong>.</span></li>
+          <li><span class="bullet" style="color:var(--red)">▸</span><span>El <strong style="color:var(--yellow)">Ruido AWGN</strong> (Aditivo, Blanco, Gaussiano) simula interferencias electromagnéticas, distancia, edificios y otros transmisores.</span></li>
+          <li><span class="bullet" style="color:var(--red)">▸</span><span>Cuanto mayor la relación <strong>Señal/Ruido (SNR)</strong>, mejor llegará la imagen. A bajo SNR verás la imagen granulada o irreconocible.</span></li>
+          <li><span class="bullet" style="color:var(--red)">▸</span><span>El ruido sigue una <strong style="color:var(--red)">distribución gaussiana</strong>: la mayoría del ruido es pequeño, con picos ocasionales de alta amplitud.</span></li>
+        </ul>
+        <div class="formula-box">
+          <div class="label">SEÑAL RECIBIDA CON RUIDO AWGN</div>
+          <div class="eq">r(t) = s(t) + n(t)   donde n(t)~𝒩(0,σ²)</div>
+        </div>
+        <div class="fun-fact">¡Prueba en la simulación subir el ruido a 60%! Verás la imagen degradarse como cuando la TV analógica perdía la señal.</div>
+      </div>
+    </div>
+
+    <!-- ─── SLIDE 5: ESPECTRO ─── -->
+    <div class="slide" id="slide-5">
+      <div class="slide-canvas-wrap">
+        <canvas id="cv-5" width="600" height="340"></canvas>
+      </div>
+      <div class="slide-text">
+        <div class="slide-step-badge"><div class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></div>PASO 5 — ESPECTRO</div>
+        <div class="slide-title" style="color:var(--cyan)">📈 El Espectro de Frecuencias</div>
+        <ul class="slide-points">
+          <li><span class="bullet" style="color:var(--cyan)">▸</span><span>La <strong style="color:var(--cyan)">FFT</strong> (Transformada de Fourier) revela cómo la energía de la señal se distribuye en frecuencia — la "huella digital" de la señal.</span></li>
+          <li><span class="bullet" style="color:var(--cyan)">▸</span><span>La señal AM crea <strong style="color:var(--yellow)">dos bandas laterales</strong> simétricas alrededor de la portadora: LSB (Lower) y USB (Upper Side Band).</span></li>
+          <li><span class="bullet" style="color:var(--cyan)">▸</span><span>El pico principal en <strong>fc</strong> es la portadora "pura". Los picos adyacentes son las frecuencias de video moduladas sobre ella.</span></li>
+          <li><span class="bullet" style="color:var(--cyan)">▸</span><span>El receptor puede <strong style="color:var(--green)">sintonizarse</strong> a exactamente fc y usar esto para regenerar la portadora local y demodular la señal.</span></li>
+        </ul>
+        <div class="formula-box">
+          <div class="label">ESPECTRO AM — TRANSFORMADA DE FOURIER</div>
+          <div class="eq">S(f) = ½[M(f-fc) + M(f+fc)] + δ(f±fc)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── SLIDE 6: DEMODULACIÓN ─── -->
+    <div class="slide" id="slide-6">
+      <div class="slide-canvas-wrap">
+        <canvas id="cv-6" width="600" height="340"></canvas>
+      </div>
+      <div class="slide-text">
+        <div class="slide-step-badge"><div class="dot" style="background:var(--green);box-shadow:0 0 6px var(--green)"></div>PASO 6 — DEMODULADOR</div>
+        <div class="slide-title" style="color:var(--green)">⚙️ El Receptor Demodula la Señal</div>
+        <ul class="slide-points">
+          <li><span class="bullet" style="color:var(--green)">▸</span><span>El receptor <strong style="color:var(--green)">regenera localmente</strong> una portadora idéntica a la del transmisor, perfectamente sincronizada en fase y frecuencia.</span></li>
+          <li><span class="bullet" style="color:var(--green)">▸</span><span>Al multiplicar la señal recibida por esta portadora local: <code>r(t)·cos(2πfct)</code> produce el video + un componente en <strong>2fc</strong>.</span></li>
+          <li><span class="bullet" style="color:var(--green)">▸</span><span>El <strong style="color:var(--yellow)">Filtro Pasa-Bajos</strong> (Butterworth de orden 6) elimina el componente de alta frecuencia (2fc) dejando solo la señal de video original.</span></li>
+          <li><span class="bullet" style="color:var(--green)">▸</span><span>Finalmente, la señal se <strong style="color:var(--green)">normaliza</strong> al rango [0,1] y se re-ensambla en la imagen bidimensional original.</span></li>
+        </ul>
+        <div class="formula-box">
+          <div class="label">DEMODULACIÓN SÍNCRONA + LPF</div>
+          <div class="eq">d(t) = LPF{ r(t)·cos(2π·fc·t) }</div>
+          <div class="eq" style="font-size:0.9rem;margin-top:3px;color:rgba(0,229,255,0.6)">= ½·[1 + m(t)]  →  normalizar  →  m̂(t)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── SLIDE 7: TELEVISOR CRT ─── -->
+    <div class="slide" id="slide-7">
+      <div class="slide-canvas-wrap">
+        <canvas id="cv-7" width="600" height="340"></canvas>
+      </div>
+      <div class="slide-text">
+        <div class="slide-step-badge"><div class="dot" style="background:var(--yellow);box-shadow:0 0 6px var(--yellow)"></div>PASO 7 — TELEVISOR</div>
+        <div class="slide-title" style="color:var(--yellow)">📺 El Televisor CRT Reconstruye la Imagen</div>
+        <ul class="slide-points">
+          <li><span class="bullet" style="color:var(--yellow)">▸</span><span>El tubo de rayos catódicos <strong style="color:var(--yellow)">(CRT)</strong> dispara un haz de electrones que golpea el fósforo de la pantalla, generando luz.</span></li>
+          <li><span class="bullet" style="color:var(--yellow)">▸</span><span>El haz barre la pantalla <strong>línea por línea</strong> de izquierda a derecha, de arriba hacia abajo — el "escaneo de raster". Al terminar regresa al inicio.</span></li>
+          <li><span class="bullet" style="color:var(--yellow)">▸</span><span>La intensidad del haz es controlada por la señal de video demodulada: alto voltaje = píxel blanco, bajo voltaje = píxel negro.</span></li>
+          <li><span class="bullet" style="color:var(--yellow)">▸</span><span>La <strong style="color:var(--green)">persistencia retiniana</strong> del ojo humano combina todos los cuadros en una imagen continua y fluida, aunque se renueven 25-30 veces por segundo.</span></li>
+        </ul>
+        <div class="fun-fact">El parpadeo de la TV analógica durante interferencia no es un defecto: es el ruido del canal siendo interpretado por el televisor como señal de video real.</div>
+        <div style="margin-top:14px;text-align:center;">
+          <div style="font-family:'VT323',monospace;font-size:1rem;color:var(--green);letter-spacing:2px;">
+            ¡Ahora verás todo esto en acción! →
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /slide-stage -->
+
+  <!-- Navigation -->
+  <div class="slide-nav">
+    <button class="nav-btn nav-btn-prev" id="btn-prev" onclick="prevSlide()" disabled>← ANTERIOR</button>
+    <div class="dots" id="nav-dots"></div>
+    <button class="nav-btn nav-btn-next" id="btn-next" onclick="nextSlide()">SIGUIENTE →</button>
+  </div>
+
+</div><!-- /slides-view -->
+
+
+<!-- ═════════════════════════════════════════
+     SIMULATION VIEW
+═════════════════════════════════════════ -->
+<div id="sim-view" class="hidden">
+
+  <!-- Top bar -->
+  <div class="sim-topbar">
+    <h1>📡 &nbsp;SIMULACIÓN COMPLETA — TRANSMISIÓN AM</h1>
+    <div class="sim-topbar-right">
+      <div class="live-pill">
+        <div class="live-dot" id="live-dot"></div>
+        <span id="sim-status-txt">LISTO</span>
+      </div>
+      <div class="psnr-pill">PSNR<span class="pv" id="psnr-val">—</span><span style="font-size:0.6rem;color:#334;margin-left:2px">dB</span></div>
+      <button class="btn-back-slides" onclick="backToSlides()">← DIAPOSITIVAS</button>
+    </div>
+  </div>
+
+  <div class="sim-body" style="position:relative;">
+
+    <!-- Upload overlay -->
+    <div id="sim-upload-overlay">
+      <h2>📡 &nbsp; CARGA TU IMAGEN</h2>
+      <p>Arrastra tu imagen o haz clic para seleccionarla</p>
+      <div class="drop-zone-sim" id="sim-drop">
+        <span class="drop-icon">📺</span>
+        <div class="dn">Arrastra aquí <strong>jpg.jpg</strong> o cualquier imagen</div>
+        <div class="dn" style="font-size:0.65rem;margin-top:4px;color:#334">jpg · png · bmp · webp</div>
+        <button class="btn-pick" onclick="document.getElementById('sim-file-input').click()">📂 &nbsp;SELECCIONAR</button>
+        <input type="file" id="sim-file-input" accept="image/*">
+      </div>
+    </div>
+
+    <!-- Signal chain bar -->
+    <div class="chain-bar" id="chain-bar">
+      <div class="cpanel" id="cp-orig">
+        <div class="cpanel-hdr" style="color:var(--cyan)">📷 CÁMARA <span style="font-size:0.58rem;color:var(--dim)">PASO 1</span></div>
+        <canvas id="cc-orig" width="160" height="120"></canvas>
+        <div class="cpanel-foot" id="cf-orig">Imagen original</div>
+      </div>
+      <div class="chain-arr"></div>
+      <div class="cpanel" id="cp-bb">
+        <div class="cpanel-hdr" style="color:var(--yellow)">📊 BANDA BASE <span style="font-size:0.58rem;color:var(--dim)">PASO 2</span></div>
+        <canvas id="cc-bb" width="220" height="90"></canvas>
+        <div class="cpanel-foot">Señal de video m(t)</div>
+      </div>
+      <div class="chain-arr"></div>
+      <div class="cpanel" id="cp-am">
+        <div class="cpanel-hdr" style="color:var(--mag)">📻 MOD AM <span style="font-size:0.58rem;color:var(--dim)">PASO 3</span></div>
+        <canvas id="cc-am" width="220" height="90"></canvas>
+        <div class="cpanel-foot" id="cf-am">Portadora fc = — Hz</div>
+      </div>
+      <div class="chain-arr"></div>
+      <div class="cpanel" id="cp-ch">
+        <div class="cpanel-hdr" style="color:var(--red)">🌩️ CANAL <span style="font-size:0.58rem;color:var(--dim)">PASO 4</span></div>
+        <canvas id="cc-ch" width="220" height="90"></canvas>
+        <div class="cpanel-foot" id="cf-ch">AWGN σ = —</div>
+      </div>
+      <div class="chain-arr"></div>
+      <div class="cpanel" id="cp-sp">
+        <div class="cpanel-hdr" style="color:var(--cyan)">📈 ESPECTRO <span style="font-size:0.58rem;color:var(--dim)">PASO 5</span></div>
+        <canvas id="cc-sp" width="220" height="90"></canvas>
+        <div class="cpanel-foot">FFT · fc marcada</div>
+      </div>
+      <div class="chain-arr"></div>
+      <div class="cpanel" id="cp-dm">
+        <div class="cpanel-hdr" style="color:var(--green)">⚙️ DEMOD <span style="font-size:0.58rem;color:var(--dim)">PASO 6</span></div>
+        <canvas id="cc-dm" width="160" height="120"></canvas>
+        <div class="cpanel-foot">Imagen recuperada</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="sim-controls">
+      <div class="ctrl">
+        <span class="ctrl-lbl">🌩️ Ruido:</span>
+        <input type="range" id="sl-noise" min="0" max="80" value="15"
+               oninput="document.getElementById('lv-noise').textContent=this.value+'%'">
+        <span class="ctrl-v" id="lv-noise">15%</span>
+      </div>
+      <div class="ctrl">
+        <span class="ctrl-lbl">⚡ Velocidad TV:</span>
+        <input type="range" id="sl-speed" min="1" max="10" value="4"
+               oninput="document.getElementById('lv-speed').textContent='x'+this.value">
+        <span class="ctrl-v" id="lv-speed">x4</span>
+      </div>
+      <div class="freq-tag" id="freq-tag">fc = 300 Hz · fs = 3 kHz</div>
+      <span class="ctrl ctrl-lbl" id="res-tag">Res: —</span>
+      <div class="spacer"></div>
+      <button class="btn btn-retx" id="btn-retx" onclick="retransmit()" disabled>🔄 &nbsp;RETRANSMITIR</button>
+    </div>
+
+    <!-- TV -->
+    <div class="tv-wrap">
+      <div class="tv-lbl">── 📺 &nbsp;RECEPTOR DE TELEVISIÓN &nbsp; 📺 ──</div>
+      <div class="crt-outer">
+        <div class="crt-brand">EPN · ESFOT · TELECOMUNICACIONES · CHANNEL AM-300</div>
+        <div class="crt-bezel">
+          <div class="crt-screen">
+            <canvas id="c-tv" width="680" height="510"></canvas>
+            <div class="crt-scanlines"></div>
+            <div class="crt-vign"></div>
+            <div class="crt-glare"></div>
+          </div>
+        </div>
+        <div class="tv-knobs">
+          <div class="knob" title="Brillo"></div>
+          <div class="knob" title="Contraste" style="transform:rotate(40deg)"></div>
+          <div class="knob" title="Sintonía" style="transform:rotate(-25deg)"></div>
+        </div>
+      </div>
+      <div class="tv-status-bar">
+        <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+        <div class="tv-status-row">
+          <span class="tv-stat-main" id="tv-stat">📡 ESPERANDO SEÑAL...</span>
+          <span class="tv-stat-meta" id="tv-meta"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Comparison -->
+    <div class="comparison" id="comparison">
+      <div class="comp-card">
+        <div class="comp-card-hdr" style="color:var(--cyan)">📷 IMAGEN ORIGINAL</div>
+        <canvas class="comp-canvas" id="cc-cmp-o"></canvas>
+      </div>
+      <div class="comp-card">
+        <div class="comp-card-hdr" style="color:var(--green)">📺 IMAGEN RECIBIDA</div>
+        <canvas class="comp-canvas" id="cc-cmp-r"></canvas>
+      </div>
+    </div>
+
+  </div><!-- /sim-body -->
+</div><!-- /sim-view -->
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   SLIDE ENGINE
+═══════════════════════════════════════════════════════ */
+const TOTAL_SLIDES = 8;
+let cur = 0;
+let rafId = null;
+let animT = 0;
+
+const slideAnims = [animIntro, animCamera, animBaseband, animAM, animChannel, animSpectrum, animDemod, animCRT];
+
+function buildDots() {
+  const d = document.getElementById('nav-dots');
+  for (let i = 0; i < TOTAL_SLIDES; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'dot-item' + (i === 0 ? ' on' : '');
+    dot.onclick = () => goToSlide(i);
+    d.appendChild(dot);
+  }
+  document.getElementById('step-total').textContent = TOTAL_SLIDES;
+}
+
+function goToSlide(n) {
+  if (n === cur) return;
+  const dir = n > cur ? 1 : -1;
+  document.getElementById(`slide-${cur}`).classList.remove('active');
+  document.getElementById(`slide-${cur}`).classList.add(dir > 0 ? 'exit-left' : '');
+  cur = n;
+  const next = document.getElementById(`slide-${cur}`);
+  next.classList.remove('exit-left');
+  next.classList.add('active');
+
+  // Update dots
+  document.querySelectorAll('.dot-item').forEach((d,i) => {
+    d.classList.toggle('on', i === cur);
+  });
+  document.getElementById('step-num').textContent = cur + 1;
+  document.getElementById('btn-prev').disabled = cur === 0;
+
+  // Last slide: change next button to "Launch"
+  const btnNext = document.getElementById('btn-next');
+  if (cur === TOTAL_SLIDES - 1) {
+    btnNext.textContent = '🚀 INICIAR SIMULACIÓN';
+    btnNext.className = 'nav-btn nav-btn-launch';
+  } else {
+    btnNext.textContent = 'SIGUIENTE →';
+    btnNext.className = 'nav-btn nav-btn-next';
+  }
+
+  // Restart animation
+  cancelAnimationFrame(rafId);
+  animT = 0;
+  startSlideAnim();
+}
+
+function nextSlide() {
+  if (cur >= TOTAL_SLIDES - 1) { launchSim(); return; }
+  goToSlide(cur + 1);
+}
+function prevSlide() {
+  if (cur > 0) goToSlide(cur - 1);
+}
+
+function startSlideAnim() {
+  const cv = document.getElementById(`cv-${cur}`);
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+
+  function tick() {
+    animT += 0.018;
+    slideAnims[cur](ctx, animT, W, H);
+    rafId = requestAnimationFrame(tick);
+  }
+  rafId = requestAnimationFrame(tick);
+}
+
+// Keyboard nav
+document.addEventListener('keydown', e => {
+  if (document.getElementById('sim-view').classList.contains('hidden')) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextSlide();
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   prevSlide();
+  }
+});
+
+function launchSim() {
+  cancelAnimationFrame(rafId);
+  document.getElementById('slides-view').style.display = 'none';
+  document.getElementById('sim-view').classList.remove('hidden');
+  setupSimUpload();
+}
+
+function backToSlides() {
+  document.getElementById('sim-view').classList.add('hidden');
+  document.getElementById('slides-view').style.display = 'flex';
+  animT = 0;
+  startSlideAnim();
+}
+
+/* ═══════════════════════════════════════════════════════
+   SLIDE ANIMATIONS
+═══════════════════════════════════════════════════════ */
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r); ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h); ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r); ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+// ── Slide 0: Block diagram with flowing signal ──
+function animIntro(ctx, t, W, H) {
+  ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+
+  const blocks = [
+    {x:0.09, icon:'📷', lbl:'CÁMARA',    col:'#00e5ff'},
+    {x:0.28, icon:'📻', lbl:'MOD AM',    col:'#ff2d9e'},
+    {x:0.50, icon:'🌩️', lbl:'CANAL RF',  col:'#ff3a4a'},
+    {x:0.72, icon:'⚙️', lbl:'DEMOD',     col:'#00ff88'},
+    {x:0.90, icon:'📺', lbl:'TV',        col:'#ffd600'},
+  ];
+  const cy = H / 2 + 10;
+  const BW = 80, BH = 80;
+
+  // Draw connecting lines
+  for (let i = 0; i < blocks.length - 1; i++) {
+    const x1 = blocks[i].x * W + BW / 2 + 4;
+    const x2 = blocks[i+1].x * W - BW / 2 - 4;
+    const grad = ctx.createLinearGradient(x1, cy, x2, cy);
+    grad.addColorStop(0, blocks[i].col + '55');
+    grad.addColorStop(1, blocks[i+1].col + '55');
+    ctx.strokeStyle = grad; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x1, cy); ctx.lineTo(x2, cy); ctx.stroke();
+  }
+
+  // Traveling pulse
+  const totalW = (blocks[4].x - blocks[0].x) * W;
+  const px = blocks[0].x * W + ((t * 0.55) % 1) * totalW;
+  const nearIdx = blocks.reduce((best, b, i) => {
+    return Math.abs(px - b.x * W) < Math.abs(px - blocks[best].x * W) ? i : best;
+  }, 0);
+
+  // Glow trail
+  for (let trail = 0; trail < 8; trail++) {
+    const tx2 = px - trail * 14;
+    const alpha = (1 - trail / 8) * 0.5;
+    ctx.fillStyle = `rgba(0,229,255,${alpha})`;
+    ctx.beginPath(); ctx.arc(tx2, cy, 4, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.shadowBlur = 18; ctx.shadowColor = '#00e5ff';
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath(); ctx.arc(px, cy, 6, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Draw blocks
+  blocks.forEach((b, i) => {
+    const bx = b.x * W - BW / 2, by = cy - BH / 2;
+    const lit = i === nearIdx;
+    ctx.fillStyle = lit ? b.col + '18' : '#07101e';
+    ctx.strokeStyle = lit ? b.col : '#1a2a3a';
+    ctx.lineWidth = lit ? 2 : 1;
+    if (lit) { ctx.shadowBlur = 20; ctx.shadowColor = b.col; }
+    rrect(ctx, bx, by, BW, BH, 8); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.font = '26px serif'; ctx.textAlign = 'center';
+    ctx.globalAlpha = lit ? 1 : 0.45;
+    ctx.fillText(b.icon, b.x * W, cy + 5);
+    ctx.font = '9px "Share Tech Mono"';
+    ctx.fillStyle = lit ? b.col : '#334455';
+    ctx.fillText(b.lbl, b.x * W, cy + BH / 2 + 14);
+    ctx.globalAlpha = 1;
+  });
+  ctx.textAlign = 'left';
+
+  ctx.font = '16px VT323'; ctx.fillStyle = 'rgba(0,229,255,0.55)';
+  ctx.textAlign = 'center';
+  ctx.fillText('CADENA COMPLETA DE TRANSMISIÓN ANALÓGICA', W/2, 22);
+  ctx.textAlign = 'left';
+}
+
+// ── Slide 1: Camera — pixel grid ──
+function animCamera(ctx, t, W, H) {
+  ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+
+  // Left: simple "scene"
+  const half = W * 0.48;
+  ctx.fillStyle = '#060e1a'; ctx.fillRect(0, 0, half, H);
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.65);
+  sky.addColorStop(0, '#040c18'); sky.addColorStop(1, '#050e1e');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, half, H * 0.65);
+  // Ground
+  ctx.fillStyle = '#040c08'; ctx.fillRect(0, H * 0.65, half, H * 0.35);
+  // House body
+  ctx.fillStyle = '#0d0808'; ctx.fillRect(half*0.18, H*0.42, half*0.38, H*0.26);
+  // Roof
+  ctx.fillStyle = '#150c0c';
+  ctx.beginPath();
+  ctx.moveTo(half*0.12, H*0.42); ctx.lineTo(half*0.62, H*0.42);
+  ctx.lineTo(half*0.37, H*0.25); ctx.closePath(); ctx.fill();
+  // Door
+  ctx.fillStyle = '#1a0808';
+  ctx.fillRect(half*0.30, H*0.56, half*0.1, H*0.12);
+  // Sun
+  ctx.fillStyle = '#1a1800';
+  ctx.beginPath(); ctx.arc(half*0.78, H*0.18, 22, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#2a2400'; ctx.lineWidth = 1;
+  for (let r = 0; r < 8; r++) {
+    const a = r * Math.PI / 4;
+    ctx.beginPath();
+    ctx.moveTo(half*0.78 + Math.cos(a)*26, H*0.18 + Math.sin(a)*26);
+    ctx.lineTo(half*0.78 + Math.cos(a)*34, H*0.18 + Math.sin(a)*34);
+    ctx.stroke();
+  }
+  // Camera label
+  ctx.font = '28px serif'; ctx.textAlign = 'center';
+  ctx.fillText('📷', half*0.5, H*0.9);
+  ctx.font = '9px "Share Tech Mono"'; ctx.fillStyle = '#334';
+  ctx.fillText('ESCENA CAPTURADA', half*0.5, H*0.97);
+  ctx.textAlign = 'left';
+
+  // Right: pixel grid
+  const COLS = 10, ROWS = 8;
+  const gx = half + 16, gy = H * 0.1;
+  const gw = W - half - 24, gh = H * 0.8;
+  const cw = gw / COLS, ch = gh / ROWS;
+  const totalPx = COLS * ROWS;
+  const filled = Math.min(totalPx, Math.floor(t * 5));
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const idx = r * COLS + c;
+      const px = gx + c * cw, py = gy + r * ch;
+      const sceneX = c / COLS, sceneY = r / ROWS;
+      let bri = 0.12;
+      if (sceneY < 0.65) bri = 0.08 + sceneX * 0.15;
+      if (sceneX > 0.12 && sceneX < 0.6 && sceneY > 0.42 && sceneY < 0.7) bri = 0.22;
+      if (sceneX > 0.15 && sceneX < 0.58 && sceneY > 0.22 && sceneY < 0.42) bri = 0.18;
+      if (sceneX > 0.65 && sceneY < 0.35) bri = 0.35;
+
+      if (idx < filled) {
+        const v = Math.round(bri * 255);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(px + 1, py + 1, cw - 2, ch - 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.font = '7px "Share Tech Mono"';
+        ctx.fillText(v, px + 3, py + ch - 4);
+      } else if (idx === filled) {
+        ctx.fillStyle = 'rgba(0,229,255,0.25)';
+        ctx.fillRect(px + 1, py + 1, cw - 2, ch - 2);
+        ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(px + 1, py + 1, cw - 2, ch - 2);
+      } else {
+        ctx.strokeStyle = '#0d1a28'; ctx.lineWidth = 0.5;
+        ctx.strokeRect(px + 1, py + 1, cw - 2, ch - 2);
+      }
+    }
+  }
+  ctx.font = '9px "Share Tech Mono"'; ctx.fillStyle = '#00e5ff';
+  ctx.fillText('PÍXELES — VALOR LUMINANCIA (0–255)', gx, gy - 5);
+}
+
+// ── Slide 2: Baseband — scrolling waveform ──
+function animBaseband(ctx, t, W, H) {
+  ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = '#0a1828'; ctx.lineWidth = 0.5;
+  for (let g = 1; g < 5; g++) {
+    ctx.beginPath(); ctx.moveTo(0, g*H/5); ctx.lineTo(W, g*H/5); ctx.stroke();
+  }
+  for (let g = 1; g < 8; g++) {
+    ctx.beginPath(); ctx.moveTo(g*W/8, 0); ctx.lineTo(g*W/8, H); ctx.stroke();
+  }
+
+  // Axis labels
+  ctx.font = '9px "Share Tech Mono"'; ctx.fillStyle = '#223344';
+  ctx.fillText('1.0', 4, H*0.12); ctx.fillText('0.5', 4, H*0.5+4); ctx.fillText('0.0', 4, H*0.9);
+  ctx.fillText('m(t)', 4, 14);
+
+  // Baseband signal (slow varying sinusoid with harmonics = video content)
+  const NPTS = 500;
+  ctx.beginPath(); ctx.strokeStyle = '#ffd600'; ctx.lineWidth = 2;
+  for (let i = 0; i <= NPTS; i++) {
+    const x = (i / NPTS) * W;
+    const phase = (i / NPTS) * 8 * Math.PI - t * 1.5;
+    const sig = 0.5 + 0.35 * Math.sin(phase) + 0.12 * Math.sin(phase*3.1) + 0.06 * Math.sin(phase*5.3);
+    const y = H - (Math.min(1, Math.max(0, sig)) * H * 0.78 + H * 0.1);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  // Fill
+  ctx.globalAlpha = 0.08; ctx.fillStyle = '#ffd600';
+  const mid = H - H*0.5;
+  ctx.lineTo(W, mid); ctx.lineTo(0, mid); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Scan line cursor
+  const curX = ((t * 0.3) % 1) * W;
+  ctx.strokeStyle = 'rgba(0,229,255,0.6)'; ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(curX, 0); ctx.lineTo(curX, H); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Value label
+  const curPhase = ((curX/W) * 8 * Math.PI - t * 1.5);
+  const curVal = 0.5 + 0.35*Math.sin(curPhase) + 0.12*Math.sin(curPhase*3.1);
+  const clamped = Math.min(1, Math.max(0, curVal));
+  ctx.fillStyle = 'rgba(0,229,255,0.8)';
+  ctx.font = '10px "Share Tech Mono"';
+  ctx.fillText(`m(t) = ${clamped.toFixed(2)}`, Math.min(curX + 5, W - 85), H * 0.06);
+
+  ctx.fillStyle = 'rgba(255,214,0,0.55)'; ctx.font = '10px "Share Tech Mono"';
+  ctx.fillText('SEÑAL DE VIDEO m(t) — BAJA FRECUENCIA', 8, H - 6);
+}
+
+// ── Slide 3: AM Modulation — 3 waveforms ──
+function animAM(ctx, t, W, H) {
+  ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+
+  const h3 = H / 3;
+  const NPTS = 400;
+
+  const labels = ['m(t) — SEÑAL DE VIDEO', 'cos(2π·fc·t) — PORTADORA', 's(t) = [1+m(t)]·cos(2π·fc·t) — AM'];
+  const colors = ['#ffd600', '#ff2d9e', '#00e5ff'];
+
+  for (let row = 0; row < 3; row++) {
+    const y0 = row * h3, yC = y0 + h3 / 2;
+
+    // Panel background
+    ctx.fillStyle = row % 2 === 0 ? '#06101e' : '#050e1c';
+    ctx.fillRect(0, y0, W, h3);
+    ctx.strokeStyle = '#0a1828'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(0, y0 + h3); ctx.lineTo(W, y0 + h3); ctx.stroke();
+
+    // Center line
+    ctx.strokeStyle = '#0d1e2e'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, yC); ctx.lineTo(W, yC); ctx.stroke();
+
+    // Draw waveform
+    ctx.beginPath(); ctx.strokeStyle = colors[row]; ctx.lineWidth = 1.5;
+    let prevY = 0;
+    for (let i = 0; i <= NPTS; i++) {
+      const x = (i / NPTS) * W;
+      const phase = (i / NPTS) * 12 * Math.PI - t * 1.2;
+      const env = 0.5 + 0.38 * Math.sin(phase * 0.22);
+
+      let sig;
+      if (row === 0) sig = env;
+      else if (row === 1) sig = Math.cos(phase);
+      else sig = (1 + env) * Math.cos(phase) * 0.5;
+
+      const y = yC - sig * h3 * 0.38;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      prevY = y;
+    }
+    ctx.stroke();
+
+    // Envelope for AM (row 2)
+    if (row === 2) {
+      ctx.beginPath(); ctx.strokeStyle = 'rgba(255,214,0,0.4)'; ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      for (let i = 0; i <= NPTS; i++) {
+        const x = (i / NPTS) * W;
+        const phase = (i / NPTS) * 12 * Math.PI - t * 1.2;
+        const env = (1 + 0.5 + 0.38 * Math.sin(phase * 0.22)) * 0.5;
+        const y = yC - env * h3 * 0.38;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i <= NPTS; i++) {
+        const x = (i / NPTS) * W;
+        const phase = (i / NPTS) * 12 * Math.PI - t * 1.2;
+        const env = (1 + 0.5 + 0.38 * Math.sin(phase * 0.22)) * 0.5;
+        const y = yC + env * h3 * 0.38;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // Label
+    ctx.font = '9px "Share Tech Mono"'; ctx.fillStyle = colors[row] + 'bb';
+    ctx.fillText(labels[row], 6, y0 + 12);
+  }
+}
+
+// ── Slide 4: Channel — growing noise ──
+function animChannel(ctx, t, W, H) {
+  ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+
+  const half = W / 2 - 14;
+  const noise = 0.1 + 0.3 * Math.abs(Math.sin(t * 0.25));
+  const NPTS = 300;
+
+  // Left: clean signal
+  ctx.font = '9px "Share Tech Mono"'; ctx.fillStyle = '#ff2d9e88';
+  ctx.fillText('s(t) — SEÑAL TRANSMITIDA', 6, 14);
+  ctx.beginPath(); ctx.strokeStyle = '#ff2d9e'; ctx.lineWidth = 1.5;
+  for (let i = 0; i <= NPTS; i++) {
+    const x = (i / NPTS) * half;
+    const phase = (i / NPTS) * 20 * Math.PI - t * 2;
+    const env = 0.5 + 0.35 * Math.sin(phase * 0.18);
+    const y = H/2 - env * Math.cos(phase) * H * 0.32;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Arrow in middle with "CANAL"
+  const mx = half + 14;
+  ctx.fillStyle = '#0a1828'; ctx.fillRect(mx - 2, 0, 30, H);
+  ctx.font = '11px "Share Tech Mono"'; ctx.fillStyle = '#ff3a4a';
+  ctx.textAlign = 'center'; ctx.fillText('🌩️', mx + 14, H/2 - 16);
+  ctx.font = '8px "Share Tech Mono"'; ctx.fillStyle = '#ff3a4a55';
+  ctx.fillText('CANAL', mx + 14, H/2);
+  ctx.fillText(`n(t)`, mx + 14, H/2 + 14);
+  ctx.fillText(`σ=${noise.toFixed(2)}`, mx + 14, H/2 + 26);
+  ctx.textAlign = 'left';
+
+  // Noise scatter particles
+  ctx.fillStyle = 'rgba(255,58,74,0.5)';
+  for (let n = 0; n < 30; n++) {
+    const px = mx + 14 + Math.sin(t * 3 + n) * 10;
+    const py = H/2 + Math.cos(t * 2 + n * 0.8) * H * 0.28;
+    ctx.beginPath(); ctx.arc(px, py, 1.5, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Right: noisy signal
+  const rx = half + 44;
+  ctx.font = '9px "Share Tech Mono"'; ctx.fillStyle = '#ff3a4a88';
+  ctx.fillText('r(t) = s(t)+n(t) — RECIBIDA', rx, 14);
+  ctx.beginPath(); ctx.strokeStyle = '#ff3a4a'; ctx.lineWidth = 1.2;
+  for (let i = 0; i <= NPTS; i++) {
+    const x = rx + (i / NPTS) * (W - rx - 4);
+    const phase = (i / NPTS) * 20 * Math.PI - t * 2;
+    const env = 0.5 + 0.35 * Math.sin(phase * 0.18);
+    const clean = env * Math.cos(phase);
+    const rnd = (Math.random() - 0.5) * 2 * noise;
+    const y = H/2 - (clean + rnd) * H * 0.32;
+    i === 0 ? ctx.moveTo(x, Math.min(H-5, Math.max(5, y))) : ctx.lineTo(x, Math.min(H-5, Math.max(5, y)));
+  }
+  ctx.stroke();
+
+  // SNR meter
+  const snr = 20 * Math.log10(1 / (noise + 0.001));
+  ctx.fillStyle = '#0a1828';
+  ctx.fillRect(W - 90, H - 26, 84, 20);
+  ctx.font = '9px "Share Tech Mono"';
+  ctx.fillStyle = snr > 15 ? '#00ff88' : snr > 8 ? '#ffd600' : '#ff3a4a';
+  ctx.fillText(`SNR ≈ ${snr.toFixed(1)} dB`, W - 87, H - 12);
+}
+
+// ── Slide 5: Spectrum — FFT bars ──
+function animSpectrum(ctx, t, W, H) {
+  ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = '#0a1828'; ctx.lineWidth = 0.5;
+  for (let g = 1; g < 5; g++) {
+    ctx.beginPath(); ctx.moveTo(0, g*H/5); ctx.lineTo(W, g*H/5); ctx.stroke();
+  }
+
+  const fc = 0.22; // normalized fc position in [0,1]
+  const NBARS = 60;
+
+  for (let i = 0; i < NBARS; i++) {
+    const f = i / NBARS;
+    const x = f * W;
+
+    // Baseband component (low freq)
+    let mag = Math.max(0, 1 - f * 6) * 0.55 + Math.max(0, 0.5 - Math.abs(f - 0.04) * 8) * 0.4;
+    // USB (upper sideband around fc)
+    mag += Math.max(0, 0.7 - Math.abs(f - fc) * 9) * (0.5 + 0.12 * Math.sin(t * 3 + i));
+    mag += Math.max(0, 0.8 - Math.abs(f - fc) * 25) * 0.6; // carrier spike
+    // LSB (lower sideband, mirrored around fc)
+    const fl = 2 * fc - f;
+    if (fl > 0) mag += Math.max(0, 0.7 - Math.abs(fl - fc) * 9) * (0.5 + 0.12 * Math.sin(t * 3 + i));
+    // Noise floor
+    mag += 0.05 * Math.random();
+    mag = Math.min(1, mag);
+
+    const barH = mag * H * 0.85;
+    const barX = x;
+    // Color by region
+    let col = '#00e5ff';
+    if (f < 0.08) col = '#ffd600';
+    else if (Math.abs(f - fc) < 0.05) col = '#ff2d9e';
+
+    const grad = ctx.createLinearGradient(0, H, 0, H - barH);
+    grad.addColorStop(0, col + '33');
+    grad.addColorStop(1, col);
+    ctx.fillStyle = grad;
+    ctx.fillRect(barX, H - barH, W / NBARS - 1, barH);
+  }
+
+  // Labels
+  const fcX = fc * W;
+  ctx.strokeStyle = '#ffd600'; ctx.lineWidth = 1.5;
+  ctx.setLineDash([3, 4]);
+  ctx.beginPath(); ctx.moveTo(fcX, 0); ctx.lineTo(fcX, H); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = '10px "Share Tech Mono"'; ctx.fillStyle = '#ffd600bb';
+  ctx.textAlign = 'center'; ctx.fillText('fc', fcX, H - 4);
+  ctx.fillStyle = '#ff2d9e88'; ctx.fillText('USB', fcX + W*0.07, H*0.15);
+  ctx.fillStyle = '#ff2d9e88'; ctx.fillText('LSB', fcX - W*0.07, H*0.15);
+  ctx.fillStyle = '#ffd60077'; ctx.fillText('Banda Base', W*0.06, H*0.2);
+  ctx.textAlign = 'left';
+  ctx.font = '9px "Share Tech Mono"'; ctx.fillStyle = '#00e5ff44';
+  ctx.fillText('PSD — ESPECTRO RF', 6, 12);
+}
+
+// ── Slide 6: Demodulation — 3-step visual ──
+function animDemod(ctx, t, W, H) {
+  ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+
+  const h3 = H / 3;
+  const NPTS = 300;
+  const labels = ['r(t) — SEÑAL RECIBIDA (CON RUIDO)', 'r(t)·cos(2πfct) — DESPUÉS DE MULTIPLICAR', 'LPF{ } — SEÑAL RECUPERADA m̂(t)'];
+  const colors = ['#ff3a4a', '#ff8c00', '#00ff88'];
+
+  for (let row = 0; row < 3; row++) {
+    const y0 = row * h3, yC = y0 + h3 / 2;
+    ctx.fillStyle = row % 2 === 0 ? '#06101e' : '#050e1c';
+    ctx.fillRect(0, y0, W, h3);
+    ctx.strokeStyle = '#0a1828'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(0, y0 + h3); ctx.lineTo(W, y0 + h3); ctx.stroke();
+    ctx.strokeStyle = '#0d1e2e'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, yC); ctx.lineTo(W, yC); ctx.stroke();
+
+    ctx.beginPath(); ctx.strokeStyle = colors[row]; ctx.lineWidth = row === 2 ? 2 : 1.2;
+    for (let i = 0; i <= NPTS; i++) {
+      const x = (i / NPTS) * W;
+      const phase = (i / NPTS) * 16 * Math.PI - t * 1.5;
+      const env = 0.5 + 0.38 * Math.sin(phase * 0.2);
+      const noise = (Math.random() - 0.5) * 0.15;
+
+      let sig;
+      if (row === 0) sig = (env + noise) * Math.cos(phase);
+      else if (row === 1) sig = (env + noise) * Math.cos(phase) * Math.cos(phase);
+      else sig = env * 0.5; // recovered (smooth)
+
+      const y = yC - sig * h3 * 0.38;
+      i === 0 ? ctx.moveTo(x, Math.min(y0+h3-2, Math.max(y0+2, y))) : ctx.lineTo(x, Math.min(y0+h3-2, Math.max(y0+2, y)));
+    }
+    ctx.stroke();
+
+    // Arrow between steps
+    if (row < 2) {
+      const stepLabel = row === 0 ? '× cos(2πfct)' : 'LPF →';
+      ctx.font = '9px "Share Tech Mono"'; ctx.fillStyle = '#334455';
+      ctx.textAlign = 'center'; ctx.fillText(stepLabel, W/2, y0 + h3 - 5);
+      ctx.textAlign = 'left';
+    }
+
+    ctx.font = '8px "Share Tech Mono"'; ctx.fillStyle = colors[row] + 'aa';
+    ctx.fillText(labels[row], 4, y0 + 11);
+  }
+}
+
+// ── Slide 7: CRT TV ──
+function animCRT(ctx, t, W, H) {
+  ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+
+  // TV outline
+  const TW = W * 0.75, TH = H * 0.8;
+  const TX = (W - TW) / 2, TY = (H - TH) / 2;
+
+  // TV body
+  ctx.fillStyle = '#0d0d0d';
+  rrect(ctx, TX - 20, TY - 20, TW + 40, TH + 55, 18); ctx.fill();
+  ctx.strokeStyle = '#1e1e1e'; ctx.lineWidth = 2;
+  rrect(ctx, TX - 20, TY - 20, TW + 40, TH + 55, 18); ctx.stroke();
+
+  // Screen
+  ctx.fillStyle = '#000';
+  rrect(ctx, TX, TY, TW, TH, 8); ctx.fill();
+
+  // Draw image line by line
+  const ROWS = 60, COLS = 80;
+  const cellW = TW / COLS, cellH = TH / ROWS;
+  const linesDrawn = Math.min(ROWS, Math.floor(t * 18));
+  const scanRow = linesDrawn;
+
+  for (let r = 0; r < linesDrawn; r++) {
+    for (let c = 0; c < COLS; c++) {
+      // Generate deterministic "image" content
+      const bri = 0.5 + 0.35 * Math.sin(c / COLS * Math.PI * 4 + r / ROWS * Math.PI * 3);
+      const v = Math.round(Math.max(0, Math.min(1, bri)) * 200);
+      // Phosphor green tint on recent lines
+      const age = linesDrawn - r;
+      if (age < 3) {
+        ctx.fillStyle = `rgb(${Math.round(v*0.6)},${v},${Math.round(v*0.6)})`;
+      } else {
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+      }
+      ctx.fillRect(TX + c * cellW, TY + r * cellH, Math.ceil(cellW), Math.ceil(cellH));
+    }
+  }
+
+  // Active scan line glow
+  if (scanRow < ROWS) {
+    const scanY = TY + scanRow * cellH;
+    const glowGrad = ctx.createLinearGradient(TX, scanY - 4, TX, scanY + 4);
+    glowGrad.addColorStop(0, 'transparent');
+    glowGrad.addColorStop(0.5, 'rgba(0,255,136,0.5)');
+    glowGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = glowGrad;
+    ctx.fillRect(TX, scanY - 4, TW, 8);
+
+    // Beam position indicator
+    const beamX = TX + ((t * 8) % 1) * TW;
+    ctx.shadowBlur = 12; ctx.shadowColor = '#00ff88';
+    ctx.fillStyle = '#00ff88';
+    ctx.beginPath(); ctx.arc(beamX, scanY, 3, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Scanlines overlay
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  for (let sl = 0; sl < TH; sl += 4) {
+    ctx.fillRect(TX, TY + sl, TW, 2);
+  }
+
+  // Knobs
+  ctx.fillStyle = '#151515';
+  for (let k = 0; k < 3; k++) {
+    const kx = TX + TW + 14, ky = TY + TH * 0.3 + k * 25;
+    ctx.beginPath(); ctx.arc(kx, ky, 8, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#0a0a0a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(kx, ky, 8, 0, Math.PI*2); ctx.stroke();
+  }
+
+  // Labels
+  const pct = Math.min(100, Math.round(linesDrawn / ROWS * 100));
+  ctx.font = '10px "Share Tech Mono"'; ctx.fillStyle = '#00ff8888';
+  ctx.textAlign = 'center';
+  ctx.fillText(`BARRIDO: ${pct}% — LÍNEA ${scanRow}/${ROWS}`, W/2, TY + TH + 34);
+  ctx.fillStyle = '#ffd60044';
+  ctx.fillText('ESCANEO RASTER — LÍNEA A LÍNEA', W/2, TY - 8);
+  ctx.textAlign = 'left';
+}
+
+/* ═══════════════════════════════════════════════════════
+   SIMULATION ENGINE
+═══════════════════════════════════════════════════════ */
+const SIM_FS = 3000, SIM_FC = 300;
+const S_ROWS = 120, S_COLS = 160, S_N = S_ROWS * S_COLS;
+
+let simOrig = null, simRec = null, simRunning = false, simRaf = null;
+
+function setupSimUpload() {
+  const drop = document.getElementById('sim-drop');
+  const inp  = document.getElementById('sim-file-input');
+  drop.addEventListener('dragover',  e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) simLoadFile(f);
+  });
+  inp.addEventListener('change', e => { if (e.target.files[0]) simLoadFile(e.target.files[0]); });
+}
+
+function simLoadFile(file) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = S_COLS; cv.height = S_ROWS;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, S_COLS, S_ROWS);
+      const d = ctx.getImageData(0, 0, S_COLS, S_ROWS).data;
+      simOrig = new Float32Array(S_N);
+      for (let i = 0; i < S_N; i++) {
+        simOrig[i] = (0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2]) / 255;
+      }
+      document.getElementById('res-tag').textContent = `${S_COLS}×${S_ROWS}px`;
+      document.getElementById('cf-am').textContent = `Portadora fc = ${SIM_FC} Hz`;
+      document.getElementById('sim-upload-overlay').style.display = 'none';
+      runSim();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function gNoise() {
+  let u, v;
+  do u = Math.random(); while (!u);
+  do v = Math.random(); while (!v);
+  return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
+}
+
+function simPipeline(nl) {
+  const N = S_N, m = simOrig;
+  const car = new Float32Array(N), mod = new Float32Array(N);
+  const rx = new Float32Array(N), dem = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const t = i / SIM_FS;
+    car[i] = Math.cos(2*Math.PI*SIM_FC*t);
+    mod[i] = (1 + m[i]) * car[i];
+  }
+  for (let i = 0; i < N; i++) rx[i] = mod[i] + nl * gNoise();
+  for (let i = 0; i < N; i++) dem[i] = rx[i] * car[i];
+  const WIN = Math.round(SIM_FS / SIM_FC);
+  const filt = new Float32Array(N);
+  let sum = 0;
+  for (let i = 0; i < N; i++) {
+    sum += dem[i];
+    if (i >= WIN) sum -= dem[i - WIN];
+    filt[i] = sum / Math.min(i+1, WIN);
+  }
+  let mn = Infinity, mx = -Infinity;
+  for (const v of filt) { if (v<mn) mn=v; if (v>mx) mx=v; }
+  const out = new Float32Array(N);
+  const rng = mx - mn || 1;
+  for (let i = 0; i < N; i++) out[i] = (filt[i]-mn)/rng;
+  return { car, mod, rx, out };
+}
+
+function fftSpec(sig) {
+  const NFFT = 2048;
+  const re = new Float64Array(NFFT), im = new Float64Array(NFFT);
+  for (let i = 0; i < NFFT; i++) {
+    const w = 0.5*(1-Math.cos(2*Math.PI*i/(NFFT-1)));
+    re[i] = (i < sig.length ? sig[i] : 0) * w;
+  }
+  for (let i=1,j=0; i<NFFT; i++){
+    let bit=NFFT>>1;
+    for(;j&bit;bit>>=1) j^=bit; j^=bit;
+    if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}
+  }
+  for (let len=2; len<=NFFT; len<<=1){
+    const ang=-2*Math.PI/len, wR=Math.cos(ang), wI=Math.sin(ang);
+    for(let i=0; i<NFFT; i+=len){
+      let cR=1,cI=0;
+      for(let j=0; j<(len>>1); j++){
+        const uR=re[i+j],uI=im[i+j],h=i+j+(len>>1);
+        const vR=re[h]*cR-im[h]*cI, vI=re[h]*cI+im[h]*cR;
+        re[i+j]=uR+vR; im[i+j]=uI+vI; re[h]=uR-vR; im[h]=uI-vI;
+        const nr=cR*wR-cI*wI; cI=cR*wI+cI*wR; cR=nr;
+      }
+    }
+  }
+  const mag = new Float32Array(NFFT>>1);
+  for (let i=0; i<NFFT>>1; i++) mag[i]=20*Math.log10(Math.sqrt(re[i]*re[i]+im[i]*im[i])/NFFT+1e-10);
+  return mag;
+}
+
+function simPSNR(a, b) {
+  let mse=0;
+  for(let i=0;i<a.length;i++){const d=a[i]-b[i];mse+=d*d;}
+  return 10*Math.log10(1/(mse/a.length+1e-12));
+}
+
+function drawGray(cv, px, R, C) {
+  cv.width=C; cv.height=R;
+  const ctx=cv.getContext('2d');
+  const d=ctx.createImageData(C,R);
+  for(let i=0;i<R*C;i++){const v=Math.round(Math.min(1,Math.max(0,px[i]))*255);d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v;d.data[i*4+3]=255;}
+  ctx.putImageData(d,0,0);
+}
+
+function drawWave(cv, sig, s, n, col) {
+  const ctx=cv.getContext('2d'); const W=cv.width,H=cv.height;
+  ctx.fillStyle='#07101e'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#0d1a28'; ctx.lineWidth=0.5;
+  for(let g=1;g<4;g++){ctx.beginPath();ctx.moveTo(0,g*H/4);ctx.lineTo(W,g*H/4);ctx.stroke();}
+  let mn=Infinity,mx=-Infinity;
+  for(let i=s;i<Math.min(s+n,sig.length);i++){if(sig[i]<mn)mn=sig[i];if(sig[i]>mx)mx=sig[i];}
+  const rng=mx-mn||1;
+  ctx.beginPath(); ctx.strokeStyle=col; ctx.lineWidth=1.3;
+  for(let i=0;i<n&&s+i<sig.length;i++){
+    const x=(i/n)*W, y=H-((sig[s+i]-mn)/rng)*H*0.8-H*0.1;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.globalAlpha=0.08; ctx.fillStyle=col; ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha=1;
+}
+
+function drawSpectrum(cv, mag, fc) {
+  const ctx=cv.getContext('2d'); const W=cv.width,H=cv.height;
+  ctx.fillStyle='#07101e'; ctx.fillRect(0,0,W,H);
+  let mn=Infinity,mx=-Infinity;
+  for(const v of mag){if(v<mn)mn=v;if(v>mx)mx=v;}
+  const rng=mx-mn||1;
+  ctx.beginPath(); ctx.strokeStyle='#00e5ff'; ctx.lineWidth=1.2;
+  for(let i=0;i<mag.length;i++){
+    const x=(i/mag.length)*W, y=H-((mag[i]-mn)/rng)*H*0.82-H*0.05;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.globalAlpha=0.1; ctx.fillStyle='#00e5ff'; ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha=1;
+  const fcX=(fc/(SIM_FS/2))*W;
+  ctx.strokeStyle='#ffd600'; ctx.lineWidth=1.2; ctx.setLineDash([3,4]);
+  ctx.beginPath(); ctx.moveTo(fcX,0); ctx.lineTo(fcX,H); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font='8px "Share Tech Mono"'; ctx.fillStyle='#ffd60099';
+  ctx.fillText(`fc`, Math.min(fcX+2,W-24), H-3);
+}
+
+function drawStatic(cv) {
+  const ctx=cv.getContext('2d'); const W=cv.width,H=cv.height;
+  const d=ctx.createImageData(W,H);
+  for(let i=0;i<W*H;i++){const v=Math.random()>0.5?Math.floor(Math.random()*90):0;d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v;d.data[i*4+3]=255;}
+  ctx.putImageData(d,0,0);
+}
+
+function setSimStatus(txt, active=true) {
+  document.getElementById('sim-status-txt').textContent = txt;
+  const dot = document.getElementById('live-dot');
+  dot.style.background = active ? 'var(--green)' : 'var(--yellow)';
+  dot.style.boxShadow = active ? '0 0 7px var(--green)' : '0 0 7px var(--yellow)';
+}
+
+function litPanel(id, cls) {
+  const el = document.getElementById(id);
+  if (el) el.className = 'cpanel ' + cls;
+}
+
+function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function runSim() {
+  simRunning = true;
+  document.getElementById('btn-retx').disabled = true;
+  document.getElementById('comparison').classList.remove('on');
+  document.getElementById('prog-fill').style.width = '0%';
+  document.getElementById('psnr-val').textContent = '—';
+  ['cp-orig','cp-bb','cp-am','cp-ch','cp-sp','cp-dm'].forEach(id => litPanel(id, ''));
+
+  setSimStatus('PROCESANDO IMÁGEN...');
+  await wait(100);
+  litPanel('cp-orig', 'lit-cyan');
+  drawGray(document.getElementById('cc-orig'), simOrig, S_ROWS, S_COLS);
+  await wait(300);
+
+  const nl = parseInt(document.getElementById('sl-noise').value) / 100;
+  document.getElementById('cf-ch').textContent = `AWGN σ = ${nl.toFixed(2)}`;
+  setSimStatus('MODULANDO AM...');
+  const { car, mod, rx, out } = simPipeline(nl);
+  simRec = out;
+
+  litPanel('cp-bb', 'lit-yellow');
+  drawWave(document.getElementById('cc-bb'), simOrig, 0, 800, '#ffd600');
+  await wait(200);
+  litPanel('cp-am', 'lit-mag');
+  drawWave(document.getElementById('cc-am'), mod, 0, 400, '#ff2d9e');
+  await wait(200);
+  litPanel('cp-ch', 'lit-red');
+  drawWave(document.getElementById('cc-ch'), rx, 0, 400, '#ff3a4a');
+  await wait(200);
+  setSimStatus('ANALIZANDO ESPECTRO...');
+  litPanel('cp-sp', 'lit-cyan');
+  drawSpectrum(document.getElementById('cc-sp'), fftSpec(rx), SIM_FC);
+  await wait(200);
+  litPanel('cp-dm', 'lit-green');
+  drawGray(document.getElementById('cc-dm'), out, S_ROWS, S_COLS);
+
+  const db = simPSNR(simOrig, out);
+  document.getElementById('psnr-val').textContent = db.toFixed(1);
+
+  setSimStatus('TRANSMITIENDO AL RECEPTOR...');
+  document.getElementById('tv-stat').textContent = '📡 SINCRONIZANDO SEÑAL...';
+  const tvCv = document.getElementById('c-tv');
+  drawStatic(tvCv);
+  await wait(350);
+
+  const tvCtx = tvCv.getContext('2d');
+  const TVW = tvCv.width, TVH = tvCv.height;
+  const scX = TVW / S_COLS, scY = TVH / S_ROWS;
+  let row = 0;
+
+  function tvFrame() {
+    if (!simRunning) return;
+    const spd = parseInt(document.getElementById('sl-speed').value);
+    for (let s = 0; s < spd && row < S_ROWS; s++, row++) {
+      for (let col = 0; col < S_COLS; col++) {
+        let v = out[row * S_COLS + col];
+        if (Math.random() > 0.999) v = Math.random();
+        const g = Math.round(Math.min(1, Math.max(0, v)) * 255);
+        tvCtx.fillStyle = `rgb(${g},${g},${g})`;
+        tvCtx.fillRect(Math.floor(col*scX), Math.floor(row*scY), Math.ceil(scX)+1, Math.ceil(scY)+1);
+      }
+    }
+    const pct = Math.min(100, Math.round(row/S_ROWS*100));
+    document.getElementById('prog-fill').style.width = pct + '%';
+    document.getElementById('tv-stat').textContent =
+      row < S_ROWS ? `📺 DECODIFICANDO CUADRO: ${pct}% — Línea ${row}/${S_ROWS}`
+                   : '✅ TRANSMISIÓN EXITOSA — IMAGEN RECUPERADA';
+    document.getElementById('tv-meta').textContent =
+      `${(row*S_COLS).toLocaleString()} / ${S_N.toLocaleString()} muestras`;
+    if (row < S_ROWS) { simRaf = requestAnimationFrame(tvFrame); }
+    else onSimDone(db);
+  }
+  simRaf = requestAnimationFrame(tvFrame);
+}
+
+function onSimDone(db) {
+  setSimStatus('✅ TRANSMISIÓN COMPLETADA', false);
+  const tv = document.getElementById('c-tv');
+  let c = 0;
+  const iv = setInterval(() => {
+    tv.style.opacity = c % 2 === 0 ? '0.3' : '1';
+    if (++c > 5) { clearInterval(iv); tv.style.opacity = '1'; }
+  }, 120);
+  const co = document.getElementById('cc-cmp-o'), cr = document.getElementById('cc-cmp-r');
+  drawGray(co, simOrig, S_ROWS, S_COLS); co.style.width = '100%';
+  drawGray(cr, simRec,  S_ROWS, S_COLS); cr.style.width = '100%';
+  document.getElementById('comparison').classList.add('on');
+  document.getElementById('btn-retx').disabled = false;
+  simRunning = false;
+}
+
+async function retransmit() {
+  if (simRunning || !simOrig) return;
+  cancelAnimationFrame(simRaf);
+  drawStatic(document.getElementById('c-tv'));
+  await wait(150);
+  runSim();
+}
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════ */
+buildDots();
+startSlideAnim();
+</script>
+</body>
+</html>
